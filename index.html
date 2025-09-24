@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>বাংলাদেশী ভাইরাল ভিডিও</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+<!-- হেডার -->
+<header class="bg-purple-700 text-white px-4 py-3 flex justify-between items-center shadow">
+  <!-- লোগো + নাম -->
+  <div class="flex items-center space-x-3">
+    <img src="https://uploads.onecompiler.io/43h72np4u/43xkc6bhs/jinwo.png" alt="Logo" class="w-12 h-12 rounded-full border-2 border-white shadow">
+    <h1 class="text-lg md:text-xl font-bold">বাংলাদেশী ভাইরাল ভিডিও</h1>
+  </div>
+
+  <!-- মেনু -->
+  <div class="relative">
+    <button id="menuBtn" class="focus:outline-none">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+      </svg>
+    </button>
+    <div id="menuDropdown" class="hidden absolute right-0 mt-2 w-44 bg-white text-gray-800 rounded shadow-lg">
+      <a id="linkTelegram" href="#" target="_blank" class="flex items-center px-4 py-2 hover:bg-gray-100">
+        <img src="https://cdn-icons-png.flaticon.com/512/2111/2111646.png" class="w-5 h-5 mr-2"> Telegram
+      </a>
+      <a id="linkYoutube" href="#" target="_blank" class="flex items-center px-4 py-2 hover:bg-gray-100">
+        <img src="https://cdn-icons-png.flaticon.com/512/1384/1384060.png" class="w-5 h-5 mr-2"> YouTube
+      </a>
+      <a id="linkTiktok" href="#" target="_blank" class="flex items-center px-4 py-2 hover:bg-gray-100">
+        <img src="https://cdn-icons-png.flaticon.com/512/3046/3046121.png" class="w-5 h-5 mr-2"> TikTok
+      </a>
+    </div>
+  </div>
+</header>
+
+<!-- ভিডিও লিস্ট -->
+<main id="mainContent" class="p-6 max-w-4xl mx-auto">
+  <h2 class="text-xl font-bold mb-4">ভিডিও লিস্ট</h2>
+  <div id="pageHome" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
+</main>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyCue05zVovc8wm7R2g5RKQRxSwOm6zKbk8",
+  authDomain: "follolab.firebaseapp.com",
+  databaseURL: "https://follolab-default-rtdb.firebaseio.com",
+  projectId: "follolab",
+  storageBucket: "follolab.firebasestorage.app",
+  messagingSenderId: "786578087173",
+  appId: "1:786578087173:web:4755fe52c9dbc309f7ab6c"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+const pageHome = document.getElementById("pageHome");
+
+// ভিডিও লিস্ট দেখানো
+function renderHome(){
+  db.ref("siteStatus/isOnline").once("value").then(snap=>{
+    const online = snap.val();
+    if(!online){
+      pageHome.innerHTML = "<div class='text-center text-red-600 font-bold text-xl py-10'>সাইট বর্তমানে বন্ধ আছে।</div>";
+      return;
+    }
+
+    db.ref("videos").once("value").then(snap=>{
+      const items = snap.val() || {};
+      db.ref("viewCounts").once("value").then(vsnap=>{
+        const viewCounts = vsnap.val() || {};
+        pageHome.innerHTML = "";
+
+        Object.values(items).filter(it => it.publish).forEach(it=>{
+          if(!viewCounts[it.id]) viewCounts[it.id]=0;
+          const count = viewCounts[it.id];
+
+          let card = document.createElement("div");
+          card.className="bg-white rounded-lg shadow p-4";
+          card.innerHTML = `
+            <img src='${it.photo||"https://via.placeholder.com/400x200"}' class='w-full h-48 object-cover rounded'>
+            <h3 class='mt-3 font-medium text-lg'>${it.title}</h3>
+            <p class='text-sm text-gray-500 mt-1'>${it.description}</p>
+            <p class='text-sm mt-2'>দেখা হয়েছে: <b>${count}</b> / সর্বোচ্চ ${it.primaryLimit}</p>
+            <div class='mt-3' id='btnBox${it.id}'></div>`;
+          pageHome.appendChild(card);
+
+          const btnBox=document.getElementById("btnBox"+it.id);
+          if(count < it.primaryLimit){
+            btnBox.innerHTML=`<button class='bg-purple-600 text-white px-4 py-1 rounded' onclick="openPrimary('${it.id}')">প্রথম লিঙ্ক ওপেন</button>`;
+          } else {
+            btnBox.innerHTML=`<button class='bg-green-600 text-white px-4 py-1 rounded' onclick="openSecondary('${it.id}')">Unlock</button>`;
+          }
+        });
+      });
+    });
+  });
+}
+
+// প্রাইমারি লিংক
+function openPrimary(id){
+  db.ref("videos/"+id).once("value").then(snap=>{
+    const it = snap.val();
+    db.ref("viewCounts/"+id).transaction(current=>(current||0)+1);
+    window.open(it.primaryLink,"_blank");
+    renderHome();
+  });
+}
+
+// সেকেন্ডারি লিংক
+function openSecondary(id){
+  db.ref("videos/"+id).once("value").then(snap=>{
+    const it = snap.val();
+    if(it.secondaryLink) window.open(it.secondaryLink,"_blank");
+    else alert("কোনো দ্বিতীয় লিঙ্ক নেই!");
+  });
+}
+
+// সোশ্যাল লিংক লোড
+function loadLinks(){
+  db.ref("socialLinks").once("value").then(snap=>{
+    const links = snap.val() || {};
+    if(links.telegram) document.getElementById("linkTelegram").href = links.telegram;
+    if(links.youtube) document.getElementById("linkYoutube").href = links.youtube;
+    if(links.tiktok) document.getElementById("linkTiktok").href = links.tiktok;
+  });
+}
+
+// মেনু টগল
+document.getElementById("menuBtn").addEventListener("click",()=>{
+  document.getElementById("menuDropdown").classList.toggle("hidden");
+});
+
+renderHome();
+loadLinks();
+</script>
+</body>
+</html>
